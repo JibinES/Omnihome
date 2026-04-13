@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+@theme {
+  --color-holo-cyan: #00f3ff;
+  --color-holo-cyan-dim: #00f3ff80;
+  --color-holo-blue: #0a1628;
+  --color-holo-blue-dark: #060d1a;
+  --color-holo-panel: rgba(10, 22, 40, 0.4);
+  --color-holo-border: rgba(0, 243, 255, 0.2);
+  --color-holo-glow: rgba(0, 243, 255, 0.15);
+  --color-holo-text: #c8e6ff;
+  --color-holo-text-dim: #5a7a9a;
+  --color-holo-green: #00ff88;
+  --color-holo-yellow: #ffcc00;
+  --color-holo-orange: #ff8800;
+  --color-holo-red: #ff3355;
+
+  --font-heading: 'Orbitron', sans-serif;
+  --font-body: 'Inter', sans-serif;
+}
+
+/* ---- Global Base ---- */
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-holo-blue-dark);
+  color: var(--color-holo-text);
+  font-family: var(--font-body);
+}
+
+/* ---- Scrollbar ---- */
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-holo-cyan-dim);
+  border-radius: 4px;
+}
+
+/* ---- Glassmorphic Panel ---- */
+.glass-panel {
+  background: var(--color-holo-panel);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--color-holo-border);
+  border-radius: 16px;
+  box-shadow:
+    0 0 20px rgba(0, 243, 255, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* ---- Glow Button ---- */
+.glow-btn {
+  position: relative;
+  background: linear-gradient(135deg, rgba(0, 243, 255, 0.15), rgba(0, 243, 255, 0.05));
+  border: 1px solid var(--color-holo-cyan-dim);
+  border-radius: 12px;
+  color: var(--color-holo-cyan);
+  font-family: var(--font-heading);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.glow-btn:hover {
+  background: linear-gradient(135deg, rgba(0, 243, 255, 0.3), rgba(0, 243, 255, 0.1));
+  box-shadow: 0 0 25px rgba(0, 243, 255, 0.3), 0 0 50px rgba(0, 243, 255, 0.1);
+  border-color: var(--color-holo-cyan);
+}
+
+.glow-btn.active {
+  background: linear-gradient(135deg, rgba(0, 243, 255, 0.35), rgba(0, 243, 255, 0.15));
+  box-shadow: 0 0 30px rgba(0, 243, 255, 0.4), 0 0 60px rgba(0, 243, 255, 0.15);
+  border-color: var(--color-holo-cyan);
+}
+
+/* ---- Pulse Animation ---- */
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+@keyframes scan-line {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100vh); }
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+/* ---- Terminal ---- */
+.terminal-log {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.terminal-log li {
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(0, 243, 255, 0.05);
+}
+
+/* ---- Recharts Overrides ---- */
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line {
+  stroke: rgba(0, 243, 255, 0.08);
+}

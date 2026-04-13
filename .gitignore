@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-remote/
+dist-ssr/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+voicebot/.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+voicebot/.venv/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor / IDE
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Lock files (keep bun.lock, ignore npm)
+package-lock.json
+
+# Runtime
+*.pid
+*.local
+
+# Misc
+*.tgz
+.cache/

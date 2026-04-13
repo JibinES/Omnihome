@@ -1,0 +1,15 @@
+# LiveKit Core - Latest compatible versions
+livekit>=1.1.0
+livekit-agents>=1.5.0
+livekit-plugins-groq
+
+# Speech Services
+soniox>=2.0.0
+requests>=2.31.0
+
+# Utilities
+websockets>=12.0
+python-dotenv>=1.0.0
+loguru>=0.7.2
+aiohttp>=3.9.0
+groq>=0.9.0

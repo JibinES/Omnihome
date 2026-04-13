@@ -1,0 +1,417 @@
+================================================================================
+                    OmniHome - Project Summary
+        Cognitive Digital Twin Holographic Command Center
+================================================================================
+
+
+1. PROJECT OVERVIEW
+--------------------------------------------------------------------------------
+
+OmniHome is a full-stack IoT smart home system that combines a 3D holographic
+interface, real-time sensor monitoring, voice-controlled automation, and cloud-
+based remote access into a unified command center. Users can control lights,
+ventilation, monitor environmental conditions, view live security feeds, and
+interact with a voice assistant -- all from a browser-based holographic
+dashboard or a mobile-friendly remote interface.
+
+
+2. TECH STACK
+--------------------------------------------------------------------------------
+
+Frontend:
+  - React 19 + TypeScript + Vite 8
+  - Three.js + React Three Fiber + Drei (3D holographic visualization)
+  - Tailwind CSS 4 (holographic theme with custom animations)
+  - Zustand (global state management)
+  - Recharts (historical data charting)
+  - Lucide React (icons)
+  - React Router DOM (routing)
+
+Voice Assistant (Omini):
+  - LiveKit Agents v1.5.2 (voice pipeline framework)
+  - Soniox (Speech-to-Text)
+  - Groq LLM - Llama 3.3 70B Versatile (natural language understanding)
+  - Sarvam TTS (Text-to-Speech with Indian voice)
+  - Python 3.12
+
+Hardware:
+  - ESP32 microcontroller
+  - DHT11 sensor (temperature and humidity)
+  - MQ135 sensor (air quality / gas detection)
+  - ACS713 sensor (current/power measurement)
+  - LDR (light-dependent resistor for ambient light sensing)
+  - 8x LEDs (4 warm-tone + 4 white)
+  - 1x Servo motor (window/vent control, 0-90 degrees)
+  - Physical doorbell button
+
+Communication:
+  - WebSocket (ESP32 <-> Frontend, real-time bidirectional)
+  - WebRTC (camera streaming via STUN/TURN)
+  - LiveKit WebRTC (voice audio streams)
+
+Cloud / Relay:
+  - Bun.js WebSocket relay server
+  - AWS EC2 (hosted at omini.online:3001)
+  - JWT-based token server for LiveKit
+
+
+3. SYSTEM ARCHITECTURE
+--------------------------------------------------------------------------------
+
+                      +-------------------------------+
+                      |     Browser (Main Control)    |
+                      |   http://localhost:5173       |
+                      |  3D Hologram | Sensors | Voice|
+                      +-------+----------+------+-----+
+                              |          |      |
+                 +------------+    +-----+    +-+----------+
+                 |                 |           |            |
+           WebSocket:81      WebRTC      LiveKit:7880      |
+                 |                 |           |            |
+          +------+------+   +-----+---+  +----+-----+     |
+          |   ESP32     |   | Camera  |  |  Omini   |     |
+          |  Hardware   |   | Feed    |  |  Voice   |     |
+          +-------------+   +---------+  |  Agent   |     |
+                                         +----+-----+     |
+                                              |            |
+                                         Groq | Soniox    |
+                                         Sarvam           |
+                                                          |
+                      +-------------------------------+   |
+                      |    Cloud Relay (EC2)           |<--+
+                      |    ws://omini.online:3001      |
+                      +-------+-----------------------+
+                              |
+                      +-------+-----------------------+
+                      |   Remote Control (Mobile)     |
+                      |   Simplified UI + Camera      |
+                      +-------------------------------+
+
+
+4. SENSORS AND HARDWARE INTEGRATION
+--------------------------------------------------------------------------------
+
+DHT11 (Temperature & Humidity Sensor):
+  - Connected to GPIO 4 on ESP32
+  - Reads ambient temperature (Celsius) and relative humidity (%)
+  - Data is transmitted to the frontend every 2 seconds via WebSocket
+  - Displayed in the left panel of the dashboard with real-time gauges
+
+MQ135 (Air Quality Sensor):
+  - Measures air quality in PPM (parts per million)
+  - Detects gases like CO2, ammonia, benzene, and smoke
+  - Values categorized as: Good (0-50), Moderate (50-100), Poor (100+)
+  - Displayed on the dashboard with color-coded status indicators
+
+ACS713 (Current Sensor):
+  - Measures real-time current draw of the system
+  - Power consumption calculated in milliwatts (mW)
+  - Factors in: ESP32 base draw, active LEDs, and servo state
+  - Monthly cost estimation displayed in the power widget
+
+LDR (Light Sensor):
+  - Connected to GPIO 34 (analog read)
+  - Detects ambient light level (Day/Night classification)
+  - Used by automation profiles for light-based triggers
+
+Doorbell Button:
+  - Connected to GPIO 33 with internal pull-up resistor
+  - Debounced in firmware (300ms debounce window)
+  - Triggers doorbell event sent via WebSocket
+  - Produces audible ding-dong on the frontend
+  - Forwards visitor alert to remote users via cloud relay
+
+LEDs (8 units):
+  - 4 Warm LEDs: GPIO 5, 23, 25, 26
+  - 4 White LEDs: GPIO 15, 19, 27, 32
+  - Individually controllable via UI toggle or voice command
+  - Visualized as glowing orbs in the 3D holographic model
+
+Servo Motor (Window/Vent):
+  - Connected to GPIO 18 (PWM)
+  - Range: 0 degrees (closed) to 90 degrees (fully open)
+  - Controllable via slider on UI or voice command
+  - Animated in real-time on the 3D holographic house model
+
+
+5. COMMUNICATION PROTOCOL
+--------------------------------------------------------------------------------
+
+ESP32 Telemetry (sent every 2 seconds):
+  {
+    "temperature": 28.5,
+    "humidity": 65,
+    "lightState": 1,
+    "airQuality": 35,
+    "powerDrawRaw": 2600,
+    "doorbell": true,
+    "intruder": true
+  }
+
+Control Commands (sent from UI to ESP32):
+  {
+    "warmLeds": [1, 1, 1, 1],
+    "whiteLeds": [0, 0, 0, 0],
+    "servo": 45
+  }
+
+Cloud Relay:
+  - Password-authenticated WebSocket connection
+  - Roles: "controller" (main dashboard) and "remote" (mobile app)
+  - Forwards telemetry, commands, and camera frames bidirectionally
+
+
+6. VOICE ASSISTANT (OMINI)
+--------------------------------------------------------------------------------
+
+Omini is the built-in voice assistant that lets users control the smart home
+using natural language. It uses a pipeline of STT -> LLM -> Function Calling
+-> TTS to understand and execute commands.
+
+Pipeline:
+  User speaks -> Microphone (Browser) -> LiveKit WebRTC -> LiveKit Server
+  -> Omini Agent -> Soniox STT -> Text -> Groq LLM (Llama 3.3-70b)
+  -> Function Call -> Execute Action -> Sarvam TTS -> Audio Response
+
+Available Functions:
+  - control_lights(light_type, action)
+      Types: 'warm', 'white', 'all'
+      Actions: 'on', 'off'
+      Example: "Turn on all lights"
+
+  - control_window(angle)
+      Range: 0-90 degrees
+      Example: "Open window halfway" -> sets servo to 45 degrees
+
+  - ring_doorbell()
+      Triggers the doorbell event
+      Example: "Ring the doorbell"
+
+  - get_sensor_data()
+      Returns current temperature, humidity, and air quality readings
+      Example: "What's the temperature right now?"
+
+Sample Voice Commands:
+  "Turn on all lights"              -> All 8 LEDs turn ON
+  "Turn off warm lights"            -> 4 warm LEDs turn OFF
+  "Open window to 60 degrees"       -> Servo moves to 60 degrees
+  "What's the humidity?"            -> Reads and speaks humidity value
+  "How's the air quality?"          -> Reads MQ135 and reports status
+  "Close the window"                -> Servo moves to 0 degrees
+
+
+7. FRONTEND INTERFACE
+--------------------------------------------------------------------------------
+
+Main Control Dashboard (localhost:5173):
+
+  Tab 1 - Dashboard:
+    - 3D holographic wireframe house model (Three.js)
+    - Real-time LED visualization (glowing orbs inside the house)
+    - Animated servo/window (rotates based on angle)
+    - Left panel: Temperature, humidity, air quality, and power widgets
+    - Right panel: LED toggle grid (4x2), servo slider, event log
+    - Color-coded connection status (green = connected, red = disconnected)
+
+  Tab 2 - Widgets:
+    - Historical line charts for temperature, humidity, air quality, power
+    - Data plotted over time using Recharts
+    - Auto-updated as new telemetry arrives
+
+  Tab 3 - Profiles (Automation):
+    - Rule-based automation engine
+    - Conditions: temperature thresholds, humidity, time-of-day, light state
+    - Actions: turn LEDs on/off, adjust servo/vent angle
+    - Evaluated every 60 seconds automatically
+    - Example: If temperature > 30C, open vent to 90 degrees
+
+  Tab 4 - Assistant:
+    - Omini voice assistant activation button
+    - LiveKit audio stream integration
+    - Visual feedback during listening and speaking
+
+  Tab 5 - Camera:
+    - Live webcam feed with motion detection overlay
+    - 12-zone (4x3 grid) background subtraction algorithm
+    - Adjustable sensitivity (1-5)
+    - Intruder alerts with sound notification
+    - Doorbell event display
+
+  Tab 6 - Settings:
+    - ESP32 IP address configuration
+    - Cloud relay connection settings
+    - Weather API toggle
+    - Network diagnostics
+
+Remote Control (Mobile / Cloud):
+  - Simplified mobile-first interface
+  - Password-protected cloud access via omini.online
+  - 3 tabs: Widgets, Controls, Surveillance
+  - Visitor alert modal on doorbell press
+  - LED grid control + ventilation slider
+  - Live camera feed via WebSocket JPEG stream or WebRTC
+
+
+8. SECURITY FEATURES
+--------------------------------------------------------------------------------
+
+  - Motion detection with zone-based background subtraction
+  - Adjustable sensitivity and consecutive-frame confirmation
+  - Intruder alert system with audio notifications
+  - Doorbell event logging and forwarding to remote users
+  - Cloud relay protected by password authentication
+  - LiveKit secured with JWT token authentication
+  - Camera streaming via encrypted WebRTC (STUN/TURN)
+  - Secrets and API keys excluded from version control (.gitignore)
+
+
+9. AUTOMATION ENGINE
+--------------------------------------------------------------------------------
+
+The automation system allows users to create profiles with conditions and
+actions that are evaluated periodically (every 60 seconds).
+
+Condition Types:
+  - Temperature: greater than / less than threshold
+  - Humidity: greater than / less than threshold
+  - Light State: day or night (from LDR sensor)
+  - Time of Day: specific hour ranges
+
+Action Types:
+  - LED Control: turn warm/white/all LEDs on or off
+  - Vent Control: set servo to a specific angle
+
+Example Profiles:
+  - "Auto-Cooling": If temperature > 30C, open vent to 90 degrees
+  - "Night Mode": If light state = night, turn on warm lights
+  - "Energy Saver": If time > 23:00, turn off all lights
+
+
+10. DATA FLOW EXAMPLES
+--------------------------------------------------------------------------------
+
+Example: User turns on lights via voice
+
+  1. User says "Turn on all lights"
+  2. Browser captures audio via microphone
+  3. Audio streamed to LiveKit Server via WebRTC
+  4. Omini agent receives audio stream
+  5. Soniox STT converts speech to text: "Turn on all lights"
+  6. Groq LLM processes intent -> function call: control_lights('all', 'on')
+  7. Omini sends WebSocket command to ESP32:
+     {"warmLeds": [1,1,1,1], "whiteLeds": [1,1,1,1]}
+  8. ESP32 activates all 8 LEDs
+  9. Omini generates response: "All lights are now on"
+  10. Sarvam TTS converts to audio -> LiveKit -> Browser -> User hears it
+  11. 3D hologram updates: 8 glowing orbs appear in the house model
+
+Example: Doorbell pressed by visitor
+
+  1. Physical button pressed on GPIO 33
+  2. ESP32 detects LOW signal (debounced)
+  3. ESP32 broadcasts: {"doorbell": true} via WebSocket
+  4. MainControl receives event -> notification appears
+  5. Ding-dong sound plays on the dashboard
+  6. Camera tab shows doorbell overlay
+  7. If cloud relay connected -> event forwarded to remote users
+  8. Remote app shows "Visitor Alert" modal
+  9. User taps to view live camera feed
+
+Example: Motion detected on camera
+
+  1. Camera captures video frame (640x480)
+  2. Frame converted to grayscale
+  3. Compared against background model (exponential moving average)
+  4. Changed pixels counted across 12 zones (4x3 grid)
+  5. If 3+ zones active for 3 consecutive frames:
+     -> Intruder alert triggered
+     -> Alert sound plays
+     -> Notification added to log
+     -> 30-second cooldown begins
+  6. Frame streamed to remote viewers via relay
+
+
+11. STARTUP AND DEPLOYMENT
+--------------------------------------------------------------------------------
+
+Local Development (start-omnihome.sh):
+  1. Check and install dependencies (npm, Python venv)
+  2. Start LiveKit server (Docker, port 7880)
+  3. Start Omini voice assistant (Python background process)
+  4. Start LiveKit token server (port 3002)
+  5. Start Vite dev server (port 5173) + camera relay (port 8766)
+
+Services Running After Startup:
+  - LiveKit Server:     ws://localhost:7880
+  - Token Server:       http://localhost:3002
+  - Omini Agent:        Background Python process
+  - Main Dashboard:     http://localhost:5173
+  - Camera Relay:       ws://localhost:8766
+
+Graceful Shutdown (stop-omnihome.sh):
+  1. Kill token server, Vite, camera relay, Omini agent
+  2. Stop LiveKit Docker container
+  3. Clean up PID files
+
+Cloud Deployment:
+  - Relay server runs on AWS EC2 (Bun.js)
+  - Remote control UI built with: npm run build:remote
+  - Accessible at: https://omini.online
+
+
+12. PROJECT FILE STRUCTURE
+--------------------------------------------------------------------------------
+
+ominihome/
+  src/
+    pages/
+      MainControl.tsx           Main dashboard page
+      RemoteControl.tsx         Mobile/cloud remote page
+    components/
+      HologramCanvas.tsx        3D house model (Three.js)
+      DashboardOverlay.tsx      Main UI overlay
+      LeftPanel.tsx             Sensor widgets
+      RightPanel.tsx            LED/servo controls + logs
+      VoiceAssistant.tsx        Omini voice UI
+      CameraFeed.tsx            Surveillance + motion detection
+      CameraViewer.tsx          Remote camera viewer
+      PasswordGate.tsx          Cloud auth screen
+      tabs/
+        AssistantTab.tsx        Voice assistant tab
+        CameraTab.tsx           Security camera tab
+        WidgetsTab.tsx          Historical charts
+        ProfilesTab.tsx         Automation rules
+        SettingsTab.tsx         Network & cloud settings
+    store/
+      useSensorStore.ts         Zustand state (sensors, LEDs, WebSocket)
+      useAutomationStore.ts     Automation profiles + worker
+    services/
+      weatherService.ts         Weather API integration
+      WebRTCBroadcaster.ts      Camera WebRTC broadcaster
+      WebRTCViewer.ts           Camera WebRTC viewer
+    main.tsx                    Main app entry
+    main-remote.tsx             Remote app entry
+    App.tsx                     React Router setup
+    index.css                   Holographic theme + animations
+
+  voicebot/
+    omini.py                    LiveKit Agents voice assistant
+    requirements.txt            Python dependencies
+    .env                        API keys
+
+  server/
+    relay.ts                    Cloud relay server (Bun.js)
+
+  esp32_firmware.ino            ESP32 Arduino firmware
+  test_dht11.ino                DHT11 diagnostic tool
+  token-server.js               LiveKit token server
+  vite.config.ts                Vite config + camera relay plugin
+  vite.remote.config.ts         Remote build config
+  start-omnihome.sh             Automated startup script
+  stop-omnihome.sh              Graceful shutdown script
+  package.json                  Node dependencies
+
+
+================================================================================
+                          End of Project Summary
+================================================================================

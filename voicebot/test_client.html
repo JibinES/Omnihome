@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Omini Voice Assistant</title>
+    <script src="https://unpkg.com/livekit-client/dist/livekit-client.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .subtitle {
+            font-size: 1.2em;
+            opacity: 0.9;
+            margin-bottom: 30px;
+        }
+
+        #activateBtn {
+            background: linear-gradient(135deg, #00f3ff 0%, #00a8ff 100%);
+            border: none;
+            color: white;
+            font-size: 1.5em;
+            padding: 20px 50px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 243, 255, 0.4);
+            font-weight: bold;
+        }
+
+        #activateBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(0, 243, 255, 0.6);
+        }
+
+        #activateBtn:active {
+            transform: translateY(0);
+        }
+
+        #activateBtn.active {
+            background: linear-gradient(135deg, #ff3355 0%, #ff6b6b 100%);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        #status {
+            margin-top: 30px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            font-size: 1.1em;
+            min-height: 50px;
+        }
+
+        .status-dot {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-dot.connected {
+            background: #00ff88;
+            box-shadow: 0 0 10px #00ff88;
+        }
+
+        .status-dot.disconnected {
+            background: #ff3355;
+        }
+
+        .commands {
+            margin-top: 30px;
+            text-align: left;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        .commands h3 {
+            margin-bottom: 15px;
+            color: #00f3ff;
+        }
+
+        .commands ul {
+            list-style: none;
+            line-height: 1.8;
+        }
+
+        .commands li:before {
+            content: "🎤 ";
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏠 Omini</h1>
+        <p class="subtitle">Your Smart Home Assistant</p>
+
+        <button id="activateBtn">Activate Omini</button>
+
+        <div id="status">
+            <span class="status-dot disconnected"></span>
+            Disconnected
+        </div>
+
+        <div class="commands">
+            <h3>Try saying:</h3>
+            <ul>
+                <li>"Turn on all lights"</li>
+                <li>"Turn off the lights"</li>
+                <li>"What's the temperature?"</li>
+                <li>"Open the window halfway"</li>
+                <li>"Close the window"</li>
+                <li>"Turn on warm lights"</li>
+                <li>"How's the air quality?"</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        const room = new LiveKit.Room();
+        let isConnected = false;
+        let audioTrack = null;
+
+        const activateBtn = document.getElementById('activateBtn');
+        const statusDiv = document.getElementById('status');
+
+        activateBtn.onclick = async () => {
+            if (!isConnected) {
+                try {
+                    statusDiv.innerHTML = '<span class="status-dot"></span>Connecting...';
+
+                    // Connect to LiveKit room
+                    await room.connect('ws://localhost:7880', {
+                        name: 'omini-room',
+                        participantName: 'User-' + Math.random().toString(36).substr(2, 9)
+                    });
+
+                    // Enable microphone
+                    await room.localParticipant.setMicrophoneEnabled(true);
+
+                    isConnected = true;
+                    activateBtn.textContent = 'Listening...';
+                    activateBtn.classList.add('active');
+                    statusDiv.innerHTML = '<span class="status-dot connected"></span>Connected - Omini is listening!';
+
+                    console.log('✅ Connected to Omini!');
+                } catch (error) {
+                    console.error('❌ Connection failed:', error);
+                    statusDiv.innerHTML = '<span class="status-dot disconnected"></span>Connection failed: ' + error.message;
+                }
+            } else {
+                // Disconnect
+                await room.disconnect();
+                isConnected = false;
+                activateBtn.textContent = 'Activate Omini';
+                activateBtn.classList.remove('active');
+                statusDiv.innerHTML = '<span class="status-dot disconnected"></span>Disconnected';
+            }
+        };
+
+        // Play audio from Omini
+        room.on(LiveKit.RoomEvent.TrackSubscribed, (track, publication, participant) => {
+            console.log('🔊 Received audio from Omini');
+            if (track.kind === LiveKit.Track.Kind.Audio) {
+                const audioElement = track.attach();
+                audioElement.play();
+                document.body.appendChild(audioElement);
+            }
+        });
+
+        // Handle disconnection
+        room.on(LiveKit.RoomEvent.Disconnected, () => {
+            isConnected = false;
+            activateBtn.textContent = 'Activate Omini';
+            activateBtn.classList.remove('active');
+            statusDiv.innerHTML = '<span class="status-dot disconnected"></span>Disconnected';
+        });
+    </script>
+</body>
+</html>
